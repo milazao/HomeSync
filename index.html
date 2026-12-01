@@ -18,7 +18,7 @@
     <h1 class="title" aria-label="HomeSync">
       <span>H</span><span>o</span><span>m</span><span>e</span><span class="g">S</span><span class="g">y</span><span class="g">n</span><span class="g">c</span>
     </h1>
-    <p class="tag">Casa inteligente: clique, responda, conecte<b>_</b></p>
+    <p class="tag">Casa inteligente: responda, investigue, conecte<b>_</b></p>
   </header>
   <nav class="menu-btns">
     <button class="btn" data-act="start">Iniciar</button>
@@ -31,11 +31,6 @@
   <button class="btn x" data-act="back" aria-label="Voltar ao menu">X</button>
   <h2>Opções</h2>
   <div class="row">
-    <label>Sensibilidade do mouse</label>
-    <div class="segs" id="segs"></div>
-    <span class="val" id="sensVal">1.0x</span>
-  </div>
-  <div class="row">
     <label>Animações</label>
     <button class="btn tog" data-act="tog" data-k="anim"><i class="led"></i><span></span></button>
   </div>
@@ -47,7 +42,6 @@
     <label>Efeitos sonoros</label>
     <button class="btn tog" data-act="tog" data-k="sfx"><i class="led"></i><span></span></button>
   </div>
-  <p class="hint">Fora de 1.0x, o mouse fica preso à janela ao clicar. Aperte Esc para soltar.</p>
 </section>
 
 <section id="credits" class="screen panel hidden">
@@ -73,7 +67,6 @@
 <section id="intro" class="screen game-screen hidden" tabindex="-1" aria-label="Introdução">
   <div class="dialogue" data-act="dialogue-advance" aria-live="polite">
     <p id="intro-text"></p>
-    <p class="continue-hint">Clique para continuar</p>
   </div>
 </section>
 
@@ -85,7 +78,6 @@
     <div class="room-lamp"><span></span></div>
     <div class="room-floor"></div>
   </div>
-  <p class="continue-hint house-hint">Clique para continuar</p>
 </section>
 
 <section id="question" class="screen game-screen hidden" tabindex="-1" aria-labelledby="question-text">
@@ -100,7 +92,7 @@
 
 <section id="ending" class="screen game-screen hidden" tabindex="-1" aria-label="Fim de jogo" data-act="ending-return">
   <p id="ending-message" class="ending-message">tarde demais</p>
-  <p class="continue-hint">Clique para voltar ao início</p>
+  <p class="continue-hint">Retornar ao início</p>
 </section>
 
 <section id="next-scene" class="screen game-screen hidden" tabindex="-1" aria-label="Continuação">
@@ -110,12 +102,11 @@
       <h2>Sistema da casa</h2>
     </header>
     <p id="system-text" aria-live="polite"></p>
-    <p id="system-hint" class="continue-hint">Clique para avançar</p>
+    <p id="system-hint" class="continue-hint">Aguardando a resposta</p>
     <div id="system-choices" class="system-choices hidden" aria-label="Alternativas"></div>
   </div>
 </section>
 
-<div id="cursor"></div>
 <script src="game.js"></script>
 </body>
 </html>

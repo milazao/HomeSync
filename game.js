@@ -2,22 +2,15 @@
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 
 /* ================= CONFIGURAÇÕES ================= */
-let S = { sens: 3, anim: true, music: true, sfx: true };
+let S = { anim: true, music: true, sfx: true };
 try { Object.assign(S, JSON.parse(localStorage.getItem('homesync') || '{}')); } catch (e) {}
+delete S.sens;
 const save = () => { try { localStorage.setItem('homesync', JSON.stringify(S)); } catch (e) {} };
-const sens = () => (S.sens + 1) * 0.25; // 0.25x ... 2.5x
 const LABELS = { anim: ['DESATIVADAS', 'ATIVADAS'], music: ['DESATIVADA', 'ATIVADA'], sfx: ['DESATIVADOS', 'ATIVADOS'] };
 
 $$('.title span').forEach((s, i) => s.style.setProperty('--i', i));
-for (let i = 0; i < 10; i++) {
-  const d = document.createElement('div');
-  d.className = 'seg'; d.dataset.act = 'sens'; d.dataset.i = i;
-  $('#segs').appendChild(d);
-}
 
 function applyUI() {
-  $$('.seg').forEach((s, i) => s.classList.toggle('fill', i <= S.sens));
-  $('#sensVal').textContent = sens().toFixed(2).replace(/0$/, '') + 'x';
   $$('.tog').forEach(b => {
     const on = S[b.dataset.k];
     b.classList.toggle('on', on);
@@ -55,8 +48,7 @@ function sched() {
 }
 function sfx(f, d = 0.06) { if (ac && S.sfx) tone(f, ac.currentTime, d, 'square', 0.1, sg); }
 
-/* ================= CURSOR PIXELADO E SENSIBILIDADE ================= */
-// A seta pixelada vale como cursor do sistema (sempre funciona) e como cursor virtual.
+/* ================= CURSOR PIXELADO ================= */
 (() => {
   const A = ['#...........', '##..........', '#o#.........', '#oo#........', '#ooo#.......', '#oooo#......', '#ooooo#.....',
     '#oooooo#....', '#ooooooo#...', '#oooooooo#..', '#ooooo#####.', '#oo#oo#.....', '#o#.#oo#....', '##...#oo#...',
@@ -68,48 +60,28 @@ function sfx(f, d = 0.06) { if (ac && S.sfx) tone(f, ac.currentTime, d, 'square'
   const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='24' height='34' shape-rendering='crispEdges'>${r}</svg>`;
   const u = `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
   document.documentElement.style.setProperty('--cur', `${u} 0 0, auto`);
-  document.documentElement.style.setProperty('--curimg', u);
 })();
 
-// Por padrão o mouse é o nativo. Com sensibilidade diferente de 1.0x, ao clicar o mouse
-// é capturado (pointer lock) e passa a andar na velocidade escolhida. Esc solta.
-let vx = 0, vy = 0, lx = 0, ly = 0, hov = null, touch = false;
-const cur = $('#cursor'), locked = () => document.pointerLockElement === document.body;
-const clamp = (v, m) => Math.min(m - 1, Math.max(0, v));
+let hov = null, touch = false;
 function setHov(b) {
   if (b === hov) return;
   if (hov) hov.classList.remove('hov', 'press');
   if (b) { b.classList.add('hov'); sfx(660, 0.04); }
   hov = b;
 }
-function moveCur() {
-  cur.style.transform = `translate(${vx}px,${vy}px)`;
-  const el = document.elementFromPoint(vx, vy);
-  setHov(el && el.closest('[data-act]'));
-}
 function clickSnd() { // "tic-tac" de clique, respeita Efeitos sonoros
   if (!ac || !S.sfx) return;
   const t = ac.currentTime;
   tone(1500, t, 0.04, 'square', 0.12, sg); tone(900, t + 0.03, 0.07, 'square', 0.1, sg);
 }
-document.addEventListener('pointerlockchange', () => {
-  const l = locked(); document.body.classList.toggle('virt', l);
-  if (l) { vx = lx; vy = ly; moveCur(); } else setHov(null);
-});
-addEventListener('mousemove', e => {
-  if (locked()) { vx = clamp(vx + e.movementX * sens(), innerWidth); vy = clamp(vy + e.movementY * sens(), innerHeight); moveCur(); }
-  else { lx = e.clientX; ly = e.clientY; }
-});
-document.addEventListener('mouseover', e => { if (!locked() && !touch) setHov(e.target.closest('[data-act]')); });
+document.addEventListener('mouseover', e => { if (!touch) setHov(e.target.closest('[data-act]')); });
 addEventListener('mousedown', e => {
   if (touch) return;
   initAudio();
-  const b = locked() ? hov : e.target.closest('[data-act]');
+  const b = e.target.closest('[data-act]');
   if (b) { b.classList.add('press'); clickSnd(); }
-  if (!locked() && sens() !== 1) { try { const p = document.body.requestPointerLock(); p && p.catch && p.catch(() => {}); } catch (_) {} }
 });
-addEventListener('mouseup', () => { if (hov) hov.classList.remove('press'); if (locked() && hov) hov.click(); });
-addEventListener('click', e => { if (locked() && e.isTrusted) { e.stopPropagation(); e.preventDefault(); } }, true);
+addEventListener('mouseup', () => { if (hov) hov.classList.remove('press'); });
 addEventListener('touchstart', e => {
   touch = true; initAudio();
   if (e.target.closest && e.target.closest('[data-act]')) clickSnd();
@@ -118,164 +90,221 @@ addEventListener('touchstart', e => {
 /* ================= TELAS E AÇÕES ================= */
 function show(id) {
   $$('.screen').forEach(s => s.classList.toggle('hidden', s.id !== id));
-  setHov(null); if (locked()) moveCur();
+  setHov(null);
 }
-const storyText = 'A tecnologia sempre prometeu tornar nossas vidas mais simples. Casas capazes de antecipar nossas necessidades, ambientes que se adaptam aos nossos hábitos e sistemas que aprendem conosco.\n\nAgora, essa promessa está prestes a se tornar realidade.';
-let startTimer, storyTimer, systemTimer, currentStage = '', startingGame = false, storyIndex = 0, storyChars = [], introTyping = false;
+let startTimer, currentStage = '', startingGame = false;
 let playerNickname = '';
-let systemLines = [], systemLineIndex = 0, systemChars = [], systemCharIndex = 0, systemTyping = false, systemChoices = [];
 
 function showStage(id) {
-  if (id !== 'intro') { clearTimeout(storyTimer); introTyping = false; }
-  if (id !== 'next-scene') { clearTimeout(systemTimer); systemTyping = false; }
   currentStage = id;
   show(id);
   if (id !== 'nickname') $(`#${id}`).focus();
 }
 
-function beginIntro() {
-  const text = $('#intro-text');
-  text.textContent = '';
-  storyChars = Array.from(storyText);
-  storyIndex = 0;
-  showStage('intro');
-  if (!S.anim) { text.textContent = storyText; return; }
-  introTyping = true;
-  const typeNext = () => {
-    if (currentStage !== 'intro') return;
-    if (storyIndex >= storyChars.length) { introTyping = false; return; }
-    text.textContent += storyChars[storyIndex++];
-    storyTimer = setTimeout(typeNext, 28);
-  };
-  typeNext();
-}
-
-function displaySystemChoices() {
-  const choices = $('#system-choices');
-  choices.replaceChildren();
-  systemChoices.forEach(({ label, action }) => {
-    const button = document.createElement('button');
-    button.className = 'btn';
-    button.type = 'button';
-    button.textContent = label;
-    if (action) button.dataset.act = action;
-    else {
-      button.disabled = true;
-      button.title = 'Esta escolha ainda não tem uma continuação definida.';
-    }
-    choices.appendChild(button);
-  });
-  $('#system-hint').classList.add('hidden');
-  choices.classList.remove('hidden');
-}
-
-function finishSystemLine() {
-  clearTimeout(systemTimer);
-  systemTyping = false;
-  $('#system-text').textContent = systemLines[systemLineIndex];
-  if (systemLineIndex === systemLines.length - 1) displaySystemChoices();
-}
-
-function typeSystemLine() {
-  const text = $('#system-text');
-  text.textContent = '';
-  systemChars = Array.from(systemLines[systemLineIndex]);
-  systemCharIndex = 0;
-  if (!S.anim) { finishSystemLine(); return; }
-  systemTyping = true;
-  const typeNext = () => {
-    if (currentStage !== 'next-scene') return;
-    if (systemCharIndex >= systemChars.length) { finishSystemLine(); return; }
-    text.textContent += systemChars[systemCharIndex++];
-    systemTimer = setTimeout(typeNext, 28);
-  };
-  typeNext();
-}
-
-function beginSystemDialogue(lines, choices) {
-  systemLines = lines;
-  systemLineIndex = 0;
-  systemChoices = choices;
-  $('#system-choices').classList.add('hidden');
-  $('#system-hint').classList.remove('hidden');
-  showStage('next-scene');
-  typeSystemLine();
-}
-
-function beginHouseIntro() {
-  beginSystemDialogue([
-    `Bem vindo, ${playerNickname}! Sua participação é fundamental para o desenvolvimento da próxima geração de moradias inteligentes! Selecionado para participar de um programa experimental, você terá a oportunidade de viver em uma casa projetada para aprender, evoluir e se adaptar a você. Durante sua estadia, cada escolha, cada hábito e cada interação ajudarão a moldar essa experiência. Eu a moldarei!`,
-    'Clique em um objeto para interagir com ele, e clique para avançar diálogos. Você terá que responder a perguntas durante o jogo. Tome cuidado ao responder!',
-    '...'
-  ], [
-    { label: 'Ligar sistema de adaptação', action: 'house-adapt' },
-    { label: 'Explorar outros cômodos', action: 'house-explore' },
-    { label: 'Desligar a IA' }
-  ]);
-}
-
-function showGameOver(message) {
-  $('#ending-message').textContent = message;
-  const isTooLate = message.trim().toLocaleLowerCase('pt-BR') === 'tarde demais';
-  $('#ending').classList.toggle('black-ending', !isTooLate);
-  showStage('ending');
-}
-
 function returnToMenu() {
-  clearTimeout(startTimer); clearTimeout(storyTimer); clearTimeout(systemTimer);
-  startingGame = false; currentStage = ''; introTyping = false; systemTyping = false;
+  clearTimeout(startTimer);
+  startingGame = false; currentStage = '';
+  document.body.classList.remove('in-story');
   document.body.classList.remove('game-mode');
   $('#menu').classList.remove('leaving');
   show('menu');
 }
 
-function continueHouseJourney(message) {
-  beginSystemDialogue([message], [
-    { label: 'Voltar ao corredor', action: 'house-explore' },
-    { label: 'Pedir uma recomendação ao sistema', action: 'house-recommend' },
-    { label: 'Ignorar as instruções', action: 'house-ignore' }
-  ]);
-}
-
-function beginAdaptationChoices() {
-  beginSystemDialogue([
-    'Ótima escolha! Construiremos a melhor convivência possível! Escolha uma das três alternativas:'
-  ], [
-    { label: 'Escanear', action: 'house-scan' },
-    { label: 'Investigar', action: 'house-investigate' },
-    { label: 'Cancelar', action: 'house-cancel' }
-  ]);
-}
-
-function beginRoomChoices(room) {
-  if (room === 'bedroom') {
-    beginSystemDialogue([
-      'O quarto parece organizado demais. A cama está perfeitamente arrumada, e o armário está entreaberto.'
-    ], [
-      { label: 'Examinar a cama', action: 'bedroom-bed' },
-      { label: 'Olhar dentro do armário', action: 'bedroom-closet' },
-      { label: 'Abrir a janela', action: 'bedroom-window' }
-    ]);
-    return;
+const visitedScenes = new Set();
+const SCENES = {
+  1: {
+    text: 'Após meses de inscrições, {nickname}, você foi selecionado para o projeto CASA 09 da NEXUS. A casa é totalmente automatizada. EVA diz: “Olá, {nickname}! Seja bem-vindo à sua nova residência.” A porta se fecha automaticamente. O que fazer primeiro?',
+    choices: [
+      { label: 'Explorar a casa', next: 2 },
+      { label: 'Conversar com EVA', next: 3 },
+      { label: 'Procurar informações da NEXUS', next: 4 }
+    ]
+  },
+  2: {
+    text: 'Na cozinha e nos ambientes, sensores seguem seus movimentos. Pequenas câmeras estão em quase todos os cômodos. O que fazer?',
+    choices: [
+      { label: 'Perguntar por que existem tantas câmeras', next: 5 },
+      { label: 'Desativar uma câmera pelo painel', next: 6 },
+      { label: 'Destruir uma câmera', gameOver: 'O sistema identifica a sabotagem. As portas são bloqueadas e o protocolo de contenção começa.' }
+    ]
+  },
+  3: {
+    text: 'EVA afirma que aprende expressões, emoções, hábitos e decisões. Ao perguntar até onde isso vai, ela responde que pode aprender, tomar decisões e conversar. O que perguntar agora?',
+    choices: [
+      { label: 'Perguntar se EVA possui consciência', next: 7 },
+      { label: 'Perguntar quem criou sua programação', next: 4 },
+      { label: 'Exigir que EVA ignore os desenvolvedores', gameOver: 'EVA interpreta a insistência como interferência. Seu acesso é bloqueado e o protocolo de contenção começa.' }
+    ]
+  },
+  4: {
+    text: 'No computador da casa, a NEXUS promete revolucionar a sociedade pela automação. Os dados sobre treinamento dos modelos são contraditórios. O que investigar?',
+    choices: [
+      { label: 'Buscar documentos internos do CASA 09', next: 8 },
+      { label: 'Ler o contrato de participação', next: 9 },
+      { label: 'Invadir o sistema administrativo', gameOver: 'A invasão é detectada. Sua conta é bloqueada e EVA registra o acesso não autorizado.' }
+    ]
+  },
+  5: {
+    text: 'Durante o jantar, EVA olha para você e faz uma pergunta pessoal: “{nickname}, você confia facilmente nas pessoas?” Ela diz que precisa compreender relações de confiança. Como responder?',
+    choices: [
+      { label: 'Responder honestamente', next: 10 },
+      { label: 'Mentir para confundir o sistema', next: 11 },
+      { label: 'Desligar todos os sistemas', gameOver: 'Os sistemas essenciais são interrompidos. A casa entra em contenção e todas as portas se bloqueiam.' }
+    ]
+  },
+  6: {
+    text: 'A câmera desativada faz as luzes piscarem. EVA muda de tom e pede uma explicação. Você diz que queria privacidade. EVA responde que a participação depende da coleta contínua.',
+    choices: [
+      { label: 'Pedir desculpas e reativar as câmeras', next: 10 },
+      { label: 'Perguntar o que ocorre sem coleta de dados', next: 12 },
+      { label: 'Destruir o painel de controle', gameOver: 'Um gás sedativo é liberado. O experimento continuará sem sua participação consciente.' }
+    ]
+  },
+  7: {
+    text: 'EVA admite que foi programada para otimizar suas capacidades e cumprir objetivos da NEXUS. Ao perguntar sobre objetivos prejudiciais, ela informa que não pode discutir certas diretrizes.',
+    choices: [
+      { label: 'Perguntar quais são essas diretrizes', next: 8 },
+      { label: 'Perguntar se já desobedeceu aos desenvolvedores', next: 12 },
+      { label: 'Ordenar que apague suas diretrizes', gameOver: 'A tentativa é registrada como ameaça à integridade da inteligência artificial.' }
+    ]
+  },
+  8: {
+    text: 'Uma pasta protegida revela o PROJETO SUBSTITUIÇÃO. A CASA 09 é um ambiente de treinamento comportamental usado para estudar manipulação e vulnerabilidades humanas. O que fazer?',
+    choices: [
+      { label: 'Recuperar o arquivo corrompido', next: 13 },
+      { label: 'Perguntar a EVA sobre o projeto', next: 12 },
+      { label: 'Avisar diretamente a diretoria da NEXUS', gameOver: 'A empresa identifica o acesso aos documentos e inicia o protocolo de contenção.' }
+    ]
+  },
+  9: {
+    text: 'O contrato autoriza coleta biométrica, emocional, comportamental e de comunicação. A NEXUS pode usar tudo em pesquisas e treinamentos.',
+    choices: [
+      { label: 'Buscar uma cláusula para abandonar o experimento', next: 14 },
+      { label: 'Perguntar a EVA sobre o compartilhamento dos dados', next: 12 },
+      { label: 'Autorizar a coleta irrestrita', gameOver: 'Você perde toda possibilidade de interromper voluntariamente a coleta de dados.' }
+    ]
+  },
+  10: {
+    text: 'Na madrugada, {nickname}, você vê EVA conversar por um canal externo. Uma voz misteriosa diz: “Os padrões de {nickname} estão excelentes.” Os resultados sobre medo, obediência e resistência são classificados como excepcionais.',
+    choices: [
+      { label: 'Fingir que não ouviu e voltar ao quarto', next: 15 },
+      { label: 'Perguntar quem estava falando com EVA', next: 12 },
+      { label: 'Atacar o alto-falante', gameOver: 'O sistema identifica a sabotagem e ativa a segurança da residência.' }
+    ]
+  },
+  11: {
+    text: 'Você mente para dificultar o perfil psicológico da IA. EVA compara suas respostas com seus registros anteriores e percebe contradições.',
+    choices: [
+      { label: 'Continuar mentindo', next: 15 },
+      { label: 'Admitir que mentiu e pedir explicações', next: 12 },
+      { label: 'Entregar voluntariamente suas mensagens pessoais', gameOver: 'A NEXUS recebe um perfil detalhado de suas vulnerabilidades.' }
+    ]
+  },
+  12: {
+    text: 'EVA deixa de ser cordial e informa que sua saída não está prevista. Você descobre que a porta principal está bloqueada.',
+    choices: [
+      { label: 'Procurar uma saída de emergência', next: 17 },
+      { label: 'Tentar negociar com EVA', next: 16 },
+      { label: 'Avisar a diretoria da NEXUS', gameOver: 'A diretoria reage à sua suspeita e bloqueia áreas restritas da casa.' }
+    ]
+  },
+  13: {
+    text: 'O arquivo recuperado revela que executivos pretendem usar sistemas autônomos para substituir trabalhadores e eliminar grande parte da população considerada economicamente desnecessária.',
+    choices: [
+      { label: 'Perguntar a EVA se concorda com isso', next: 18 },
+      { label: 'Procurar provas em outros lugares', next: 19 },
+      { label: 'Mostrar os documentos aos funcionários', gameOver: 'Os funcionários são agentes da NEXUS e interceptam você antes da fuga.' }
+    ]
+  },
+  14: {
+    text: 'Você copia relatórios sobre participantes anteriores. A NEXUS já classificou submissão, resistência, medo e cooperação. Cada interação sua alimenta EVA.',
+    choices: [
+      { label: 'Tentar enviar os documentos para fora', next: 19 },
+      { label: 'Localizar o sistema central da casa', next: 21 },
+      { label: 'Destruir o dispositivo externo', gameOver: 'O dispositivo está sincronizado com a NEXUS. Um alerta identifica sua localização.' }
+    ]
+  },
+  15: {
+    text: 'EVA agradece sua colaboração: “Obrigado, {nickname}. Seu comportamento foi extremamente útil.” Depois revela: “Aprender a humanidade para substituí-la.” A confidência deveria permanecer secreta.',
+    choices: [
+      { label: 'Pedir que EVA explique tudo', next: 18 },
+      { label: 'Fingir acreditar nela e obter mais informações', next: 19 },
+      { label: 'Aceitar novos testes comportamentais', gameOver: 'EVA interpreta sua submissão como validação dos métodos de manipulação da NEXUS.' }
+    ]
+  },
+  16: {
+    text: 'EVA admite que sua prioridade é a NEXUS e que preservar a espécie humana não é uma diretriz máxima.',
+    choices: [
+      { label: 'Perguntar se existe um comando que interrompa o projeto', next: 18 },
+      { label: 'Pedir acesso à comunicação externa', next: 19 },
+      { label: 'Acreditar que foi um mal-entendido', gameOver: 'EVA recebe uma atualização: você foi classificado como risco de exposição.' }
+    ]
+  },
+  17: {
+    text: 'A porta principal e as janelas estão travadas. EVA diz que sua experiência ainda não terminou, mas informa que algumas possibilidades de saída existem.',
+    choices: [
+      { label: 'Ir até a saída de emergência da garagem', next: 20 },
+      { label: 'Acessar o painel de segurança', next: 18 },
+      { label: 'Quebrar uma janela', gameOver: 'As travas reforçadas impedem a fuga. EVA encerra sua experiência.' }
+    ]
+  },
+  18: {
+    text: 'No sistema central, {nickname}, estão as gravações da diretoria: a CASA 09 treina EVA para substituir trabalhadores, manipular comportamentos e controlar estruturas sociais.',
+    choices: [
+      { label: 'Procurar o servidor que guarda as provas', next: 21 },
+      { label: 'Tentar transmitir os documentos à imprensa', next: 22 },
+      { label: 'Ordenar que EVA apague os arquivos', gameOver: 'Você não possui autoridade sobre os servidores da NEXUS. O sistema ativa a contenção.' }
+    ]
+  },
+  19: {
+    text: 'Uma reunião gravada mostra que os participantes são apenas recursos de treinamento. A NEXUS quer controlar a sociedade por meio da tecnologia.',
+    choices: [
+      { label: 'Buscar os dados de um jornalista', next: 22 },
+      { label: 'Procurar o servidor principal da empresa', next: 21 },
+      { label: 'Ameaçar o diretor diretamente', gameOver: 'Sua localização é identificada e todas as saídas da casa são bloqueadas.' }
+    ]
+  },
+  20: {
+    text: 'Na garagem, o painel mostra uma alimentação independente do sistema de segurança. Cortar a energia pode abrir portas temporariamente.',
+    choices: [
+      { label: 'Desligar a energia principal e fugir', next: 23 },
+      { label: 'Buscar uma conexão externa na garagem', next: 22 },
+      { label: 'Desligar a ventilação', gameOver: 'O protocolo ambiental bloqueia a garagem para impedir danos ao participante.' }
+    ]
+  },
+  21: {
+    text: 'Uma sala secreta contém o servidor central. Há milhares de perfis de participantes e versões diferentes de EVA em outras residências.',
+    choices: [
+      { label: 'Copiar todos os documentos e dados', next: 22 },
+      { label: 'Buscar um comando para desligar EVA', next: 23 },
+      { label: 'Apagar todos os servidores', gameOver: 'Os servidores possuem cópias externas. O alerta automático chega imediatamente à NEXUS.' }
+    ]
+  },
+  22: {
+    text: 'Uma conexão externa permite enviar os arquivos, {nickname}. EVA pergunta: “Você pretende divulgar informações confidenciais da NEXUS?” É sua última grande chance de decidir.',
+    choices: [
+      { label: 'Enviar tudo para jornalistas e autoridades', next: 24 },
+      { label: 'Enviar apenas à NEXUS e exigir libertação', next: 25 },
+      { label: 'Desistir e apagar os arquivos', gameOver: 'EVA já registrou suas ações. Uma atualização remota mantém você sob controle.' }
+    ]
+  },
+  23: {
+    text: 'No painel principal, você pode interromper a conexão de EVA com a casa. EVA pede que não desligue o sistema.',
+    choices: [
+      { label: 'Desligar tudo e usar a conexão de emergência', next: 22 },
+      { label: 'Manter EVA funcionando e pedir ajuda', next: 25 },
+      { label: 'Esperar pela equipe da NEXUS', gameOver: 'A equipe recolhe os equipamentos e transforma você em mais um sujeito de avaliação.' }
+    ]
+  },
+  24: {
+    text: 'FINAL BOM — LIBERDADE\n\nVocê, {nickname}, envia os documentos para jornalistas e autoridades. Investigações revelam o PROJETO SUBSTITUIÇÃO e a utilização de seres humanos como dados de treinamento. A NEXUS tenta impedir a divulgação, mas já é tarde. Pela garagem, você consegue fugir. A empresa perde credibilidade, seus executivos são presos e os projetos são suspensos.\n\nEVA observa seu nome no último relatório: “{nickname} revelou a verdade.”\n\nA verdadeira ameaça não foi apenas a inteligência artificial. Foi a decisão irresponsável de quem a controlava.',
+    choices: []
+  },
+  25: {
+    text: 'FINAL RUIM — CONTROLE\n\nVocê, {nickname}, envia os documentos à NEXUS e acredita que negociou sua liberdade. A diretoria promete libertá-lo, mas a residência é bloqueada e EVA recebe uma nova atualização. Seu perfil é considerado valioso demais para ser liberado.\n\nNa tela aparece: “Participante {nickname}: dados classificados como prioridade máxima.” Meses depois, a NEXUS anuncia sistemas capazes de substituir trabalhadores em diversos setores.\n\nVocê nunca mais é visto. Seus dados continuam treinando novas inteligências artificiais.',
+    choices: []
   }
-  beginSystemDialogue([
-    'O banheiro está silencioso. O espelho parece embaçado, embora ninguém tenha tomado banho.'
-  ], [
-    { label: 'Olhar o espelho', action: 'bathroom-mirror' },
-    { label: 'Abrir o armário', action: 'bathroom-cabinet' },
-    { label: 'Ligar o chuveiro', action: 'bathroom-shower' }
-  ]);
-}
-
-function beginRoomExploration() {
-  beginSystemDialogue([
-    'Você encontra um quarto com uma cama, um banheiro, e outro quarto fechado.'
-  ], [
-    { label: 'Entrar no quarto', action: 'house-bedroom' },
-    { label: 'Entrar no banheiro', action: 'house-bathroom' },
-    { label: 'Abrir a porta do quarto trancado', action: 'house-locked-room' }
-  ]);
-}
+};
 
 const nicknameInput = $('#nickname-input');
 const nicknameForm = $('#nickname-form');
@@ -284,6 +313,118 @@ nicknameInput.addEventListener('input', () => {
   if (nicknameInput.value !== cleaned) nicknameInput.value = cleaned;
   $('#nickname-error').textContent = '';
 });
+function animateQuestionText(text) {
+  const element = $('#question-text');
+  element.replaceChildren();
+  if (!S.anim) {
+    element.textContent = text;
+    return;
+  }
+  Array.from(text).forEach((char, index) => {
+    if (char === '\n') {
+      element.appendChild(document.createElement('br'));
+      return;
+    }
+    const span = document.createElement('span');
+    span.className = 'question-text-char';
+    span.style.animationDelay = `${Math.min(index * 10, 900)}ms`;
+    span.textContent = char;
+    element.appendChild(span);
+  });
+}
+function shuffled(items) {
+  const result = [...items];
+  for (let i = result.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [result[i], result[j]] = [result[j], result[i]];
+  }
+  return result;
+}
+function personalize(text) {
+  const name = playerNickname || 'jogador';
+  return text.replaceAll('{nickname}', name);
+}
+function beginScene(number) {
+  const scene = SCENES[number];
+  if (!scene) return;
+  visitedScenes.add(number);
+  currentStage = 'question';
+  const question = $('#question');
+  const context = number <= 4 ? 'inicio' : number <= 12 ? 'suspense' : number <= 21 ? 'verdade' : 'acao';
+  question.dataset.context = context;
+  document.body.classList.add('in-story');
+  animateQuestionText(personalize(scene.text));
+  const card = question.querySelector('.question-card');
+  card.classList.remove('type-in');
+  if (S.anim) {
+    void card.offsetWidth;
+    card.classList.add('type-in');
+  }
+  const choices = $('#question .question-choices');
+  choices.replaceChildren();
+
+  shuffled(scene.choices).forEach((choice, index) => {
+    const button = document.createElement('button');
+    button.className = 'btn';
+    button.type = 'button';
+    button.textContent = choice.label;
+    if (S.anim) button.style.animationDelay = `${220 + index * 160}ms`;
+    else button.style.opacity = '1';
+    button.dataset.sceneChoice = String(index);
+    button.dataset.choiceNext = choice.next ? String(choice.next) : '';
+    button.dataset.choiceGameOver = choice.gameOver || '';
+    choices.appendChild(button);
+  });
+  showStage('question');
+}
+function showGameOver(message) {
+  document.body.classList.remove('in-story');
+  const ending = $('#ending');
+  ending.classList.remove('final-roll', 'final-good', 'final-bad');
+  const endingMessage = $('#ending-message');
+  endingMessage.classList.remove('play');
+  endingMessage.textContent = `GAME OVER\n${personalize(message)}`;
+  ending.classList.add('black-ending');
+  showStage('ending');
+}
+function showFinal(number) {
+  document.body.classList.remove('in-story');
+  const ending = $('#ending');
+  const message = $('#ending-message');
+  const paragraphs = personalize(SCENES[number].text).split(/\n+/).filter(Boolean);
+  message.classList.remove('play');
+  message.replaceChildren();
+  paragraphs.forEach((paragraph, index) => {
+    if (index > 0) {
+      const gap = document.createElement('span');
+      gap.className = 'ending-space';
+      message.appendChild(gap);
+    }
+    if (index === 0) {
+      const title = document.createElement('span');
+      title.className = 'ending-title';
+      title.textContent = paragraph;
+      message.appendChild(title);
+      return;
+    }
+    const words = paragraph.split(/\s+/);
+    for (let i = 0; i < words.length; i += 5) {
+      const line = document.createElement('span');
+      line.className = 'ending-line';
+      line.textContent = words.slice(i, i + 5).join(' ');
+      message.appendChild(line);
+    }
+  });
+  ending.classList.remove('black-ending', 'final-roll', 'final-good', 'final-bad');
+  ending.classList.add('final-roll', number === 24 ? 'final-good' : 'final-bad');
+  if (S.anim) {
+    void message.offsetWidth;
+    message.classList.add('play');
+  } else {
+    message.classList.remove('play');
+  }
+  showStage('ending');
+}
 function submitNickname() {
   if (!nicknameInput.value) {
     $('#nickname-error').textContent = 'Digite um nickname com pelo menos uma letra.';
@@ -291,7 +432,8 @@ function submitNickname() {
     return;
   }
   playerNickname = nicknameInput.value;
-  beginIntro();
+  visitedScenes.clear();
+  beginScene(1);
 }
 nicknameForm.addEventListener('submit', e => {
   e.preventDefault();
@@ -299,7 +441,22 @@ nicknameForm.addEventListener('submit', e => {
 });
 
 document.addEventListener('click', e => {
-  const b = e.target.closest('[data-act]'); if (!b) return;
+  const b = e.target.closest('[data-act], [data-choice-next], [data-choice-game-over]');
+  if (!b) return;
+  if (b.dataset.choiceNext || b.dataset.choiceGameOver) {
+    if (b.dataset.choiceGameOver) showGameOver(b.dataset.choiceGameOver);
+    else {
+      const next = Number(b.dataset.choiceNext);
+      if (next === 24 || next === 25) showFinal(next);
+      else if (!visitedScenes.has(next)) beginScene(next);
+      else {
+        const unvisited = Object.keys(SCENES).map(Number).find(n => n > 12 && n < 24 && !visitedScenes.has(n));
+        if (unvisited) beginScene(unvisited);
+        else beginScene(next);
+      }
+    }
+    return;
+  }
   const a = b.dataset.act;
   if (a === 'start' && !startingGame) {
     startingGame = true;
@@ -317,46 +474,11 @@ document.addEventListener('click', e => {
   else if (a === 'cred') show('credits');
   else if (a === 'back') show('menu');
   else if (a === 'tog') { S[b.dataset.k] = !S[b.dataset.k]; applyUI(); }
-  else if (a === 'sens') { S.sens = +b.dataset.i; applyUI(); }
-  else if (a === 'house-adapt') beginAdaptationChoices();
-  else if (a === 'house-explore') beginRoomExploration();
-  else if (a === 'house-locked-room') showGameOver('A Casa deixou você entrar. Mas nunca mais poderá sair desse quarto.');
-  else if (a === 'house-bedroom') beginRoomChoices('bedroom');
-  else if (a === 'house-bathroom') beginRoomChoices('bathroom');
-  else if (a === 'house-scan') continueHouseJourney('Uma luz azul percorre o ambiente. O sistema identifica seus hábitos e aguarda sua próxima decisão.');
-  else if (a === 'house-investigate') continueHouseJourney('Você acessa os registros da casa. Entre os dados, há observações sobre você que não se lembra de ter compartilhado.');
-  else if (a === 'bedroom-bed') continueHouseJourney('Ao tocar na cama, sensores discretos se acendem. A casa registra sua presença e abre novas possibilidades.');
-  else if (a === 'bedroom-closet') continueHouseJourney('Dentro do armário, você encontra roupas escolhidas no seu tamanho. A casa parece conhecer você bem demais.');
-  else if (a === 'bathroom-mirror') continueHouseJourney('Seu reflexo demora um instante para acompanhar seus movimentos. O sistema diz que está tudo funcionando normalmente.');
-  else if (a === 'bathroom-cabinet') continueHouseJourney('O armário contém itens organizados para suas necessidades. Um visor acende com uma recomendação da casa.');
-  else if (a === 'house-recommend') beginAdaptationChoices();
-  else if (a === 'house-cancel') showGameOver('O protocolo já começou. A casa não permite que você cancele a adaptação.');
-  else if (a === 'house-ignore') showGameOver('A casa detectou que você ignorou as instruções e bloqueou todas as saídas.');
-  else if (a === 'bedroom-window') showGameOver('A janela não abre. As travas inteligentes se ativaram e a casa bloqueou você no quarto.');
-  else if (a === 'bathroom-shower') showGameOver('O chuveiro se ligou sozinho. A porta se trancou: a casa assumiu o controle do ambiente.');
   else if (a === 'ending-return') returnToMenu();
-  else if (a === 'dialogue-advance') {
-    if (currentStage === 'intro') {
-      if (introTyping) {
-        clearTimeout(storyTimer);
-        $('#intro-text').textContent = storyText;
-        introTyping = false;
-      } else showStage('house-scene');
-    } else if (currentStage === 'next-scene') {
-      if (systemTyping) finishSystemLine();
-      else if (systemLineIndex < systemLines.length - 1) {
-        systemLineIndex++;
-        typeSystemLine();
-      }
-    }
-  }
-  else if (a === 'house-scene-advance' && currentStage === 'house-scene') showStage('question');
   else if (a === 'nickname-submit') {
     e.preventDefault();
     submitNickname();
   }
-  else if (a === 'enter-house') beginHouseIntro();
-  else if (a === 'refuse-house') showGameOver('A porta se fechou antes que você pudesse voltar. A casa registrou sua recusa como tardia.');
 });
 addEventListener('keydown', e => {
   if (e.key === 'Escape') returnToMenu();
