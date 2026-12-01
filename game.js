@@ -110,14 +110,12 @@ function returnToMenu() {
   show('menu');
 }
 
-const visitedScenes = new Set();
 const SCENES = {
   1: {
     text: 'Após meses de inscrições, {nickname}, você foi selecionado para o projeto CASA 09 da NEXUS. A casa é totalmente automatizada. EVA diz: “Olá, {nickname}! Seja bem-vindo à sua nova residência.” A porta se fecha automaticamente. O que fazer primeiro?',
     choices: [
       { label: 'Explorar a casa', next: 2 },
-      { label: 'Conversar com EVA', next: 3 },
-      { label: 'Procurar informações da NEXUS', next: 4 }
+      { label: 'Conversar com EVA', next: 3 }
     ]
   },
   2: {
@@ -347,7 +345,6 @@ function personalize(text) {
 function beginScene(number) {
   const scene = SCENES[number];
   if (!scene) return;
-  visitedScenes.add(number);
   currentStage = 'question';
   const question = $('#question');
   const context = number <= 4 ? 'inicio' : number <= 12 ? 'suspense' : number <= 21 ? 'verdade' : 'acao';
@@ -432,7 +429,6 @@ function submitNickname() {
     return;
   }
   playerNickname = nicknameInput.value;
-  visitedScenes.clear();
   beginScene(1);
 }
 nicknameForm.addEventListener('submit', e => {
@@ -448,12 +444,7 @@ document.addEventListener('click', e => {
     else {
       const next = Number(b.dataset.choiceNext);
       if (next === 24 || next === 25) showFinal(next);
-      else if (!visitedScenes.has(next)) beginScene(next);
-      else {
-        const unvisited = Object.keys(SCENES).map(Number).find(n => n > 12 && n < 24 && !visitedScenes.has(n));
-        if (unvisited) beginScene(unvisited);
-        else beginScene(next);
-      }
+      else beginScene(next);
     }
     return;
   }
